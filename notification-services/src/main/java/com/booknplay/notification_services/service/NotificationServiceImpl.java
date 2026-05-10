@@ -1,28 +1,25 @@
 package com.booknplay.notification_services.service;
 
-import com.booknplay.notification_services.client.UserClient;
 import com.booknplay.notification_services.dto.BookingSuccessNotificationRequest;
 import com.booknplay.notification_services.dto.NotificationResponse;
 import com.booknplay.notification_services.dto.PaymentSuccessNotificationRequest;
-import com.booknplay.notification_services.dto.UserDto;
 import com.booknplay.notification_services.entity.Notification;
 import com.booknplay.notification_services.entity.NotificationType;
 import com.booknplay.notification_services.exception.CustomException;
 import com.booknplay.notification_services.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationRepository notificationRepository;
-    private final UserClient userClient;
 
     @Override
-    public NotificationResponse notifyBookingSuccess(BookingSuccessNotificationRequest request, String principalEmail) {
+    public NotificationResponse notifyBookingSuccess(BookingSuccessNotificationRequest request) {
         validateIds(request.getRecipientUserId(), request.getTurfOwnerId(), request.getTurfId());
         Notification notification = Notification.builder()
                 .type(NotificationType.BOOKING_SUCCESS)
@@ -30,6 +27,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .turfId(request.getTurfId())
                 .recipientUserId(request.getRecipientUserId())
                 .turfOwnerId(request.getTurfOwnerId())
+                .read(false)
                 .message(request.getMessage() != null
                         ? request.getMessage()
                         : "Booking #" + request.getBookingId() + " confirmed.")
@@ -39,7 +37,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public NotificationResponse notifyPaymentSuccess(PaymentSuccessNotificationRequest request, String principalEmail) {
+    public NotificationResponse notifyPaymentSuccess(PaymentSuccessNotificationRequest request) {
         validateIds(request.getRecipientUserId(), request.getTurfOwnerId(), request.getTurfId());
         Notification notification = Notification.builder()
                 .type(NotificationType.PAYMENT_SUCCESS)
@@ -48,6 +46,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .turfId(request.getTurfId())
                 .recipientUserId(request.getRecipientUserId())
                 .turfOwnerId(request.getTurfOwnerId())
+                .read(false)
                 .message(request.getMessage() != null
                         ? request.getMessage()
                         : "Payment #" + request.getPaymentId() + " completed for booking #" + request.getBookingId() + ".")
@@ -57,34 +56,36 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public List<NotificationResponse> getMyNotifications(String principalEmail) {
-        UserDto user = userClient.getUserByEmail(principalEmail);
-        if (user == null || user.getId() == null) throw new CustomException("Authenticated user not found");
-        return notificationRepository.findByRecipientUserIdOrderByCreatedAtDesc(user.getId())
-                .stream().map(this::toResponse).toList();
+    public Page<NotificationResponse> getMyNotifications(Long principalUserId, Pageable pageable) {
+        return notificationRepository.findByRecipientUserIdOrderByCreatedAtDesc(principalUserId, pageable)
+                .map(this::toResponse);
     }
 
     @Override
-    public List<NotificationResponse> getOwnerNotifications(String principalEmail) {
-        UserDto user = userClient.getUserByEmail(principalEmail);
-        if (user == null || user.getId() == null) throw new CustomException("Authenticated user not found");
-        boolean isOwner = user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(r -> "ROLE_OWNER".equalsIgnoreCase(r.getName()));
-        boolean isAdmin = user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()));
-        if (!isOwner && !isAdmin) throw new CustomException("Only owners or admins can view owner notifications");
-
-        return notificationRepository.findByTurfOwnerIdOrderByCreatedAtDesc(user.getId())
-                .stream().map(this::toResponse).toList();
+    public Page<NotificationResponse> getOwnerNotifications(Long principalUserId, Pageable pageable) {
+        return notificationRepository.findByTurfOwnerIdOrderByCreatedAtDesc(principalUserId, pageable)
+                .map(this::toResponse);
     }
 
     @Override
-    public List<NotificationResponse> getAllNotifications(String principalEmail) {
-        UserDto user = userClient.getUserByEmail(principalEmail);
-        boolean isAdmin = user != null && user.getRoles() != null &&
-                user.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()));
-        if (!isAdmin) throw new CustomException("Only admins can view all notifications");
-        return notificationRepository.findAll().stream().map(this::toResponse).toList();
+    public Page<NotificationResponse> getAllNotifications(Pageable pageable) {
+        return notificationRepository.findAll(pageable).map(this::toResponse);
+    }
+
+    @Override
+    public long countUnread(Long principalUserId) {
+        return notificationRepository.countByRecipientUserIdAndReadFalse(principalUserId);
+    }
+
+    @Override
+    public NotificationResponse markRead(Long notificationId, Long principalUserId) {
+        Notification n = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new CustomException("Notification not found"));
+        if (!n.getRecipientUserId().equals(principalUserId)) {
+            throw new CustomException("You can only mark your own notifications as read");
+        }
+        n.setRead(true);
+        return toResponse(notificationRepository.save(n));
     }
 
     private void validateIds(Long recipientUserId, Long turfOwnerId, Long turfId) {
@@ -103,6 +104,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .recipientUserId(n.getRecipientUserId())
                 .turfOwnerId(n.getTurfOwnerId())
                 .message(n.getMessage())
+                .read(Boolean.TRUE.equals(n.getRead()))
                 .createdAt(n.getCreatedAt())
                 .build();
     }

@@ -6,6 +6,11 @@ export const initiatePayment = async (data: PaymentRequestDto): Promise<PaymentR
   return res.data;
 };
 
+export const refundPayment = async (id: number): Promise<PaymentResponseDto> => {
+  const res = await axiosClient.post<PaymentResponseDto>(`/payments/${id}/refund`);
+  return res.data;
+};
+
 export const getMyPayments = async (): Promise<PaymentResponseDto[]> => {
   const res = await axiosClient.get<PaymentResponseDto[]>('/payments/me');
   return res.data;

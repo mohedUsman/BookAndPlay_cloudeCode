@@ -25,7 +25,7 @@ public class JwtService {
         return jwtExpirationMs;
     }
 
-    public String generateToken(Authentication authentication){
+    public String generateToken(Authentication authentication, Long userId){
         UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
         List<String> roles = userPrincipal.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
@@ -33,12 +33,12 @@ public class JwtService {
 
         return Jwts.builder()
                 .setSubject(userPrincipal.getUsername())
-                .claim("roles",roles)
+                .claim("roles", roles)
+                .claim("uid", userId)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis()+jwtExpirationMs))
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
-
     }
 
     public String extractUsername(String token){

@@ -59,6 +59,19 @@ export type SportType =
   | 'VOLLEYBALL'
   | 'TABLE_TENNIS';
 
+export type DayOfWeek =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY';
+
+export const DAYS_OF_WEEK: DayOfWeek[] = [
+  'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY',
+];
+
 export interface TurfRequestDto {
   name: string;
   address: AddressDto;
@@ -66,6 +79,7 @@ export interface TurfRequestDto {
   pricePerHour: number;
   availableFrom: string; // HH:mm
   availableTo: string;   // HH:mm
+  operatingDays?: DayOfWeek[];
 }
 
 export interface TurfResponseDto {
@@ -76,6 +90,7 @@ export interface TurfResponseDto {
   pricePerHour: number;
   availableFrom: string;
   availableTo: string;
+  operatingDays?: DayOfWeek[];
   sportOptions: TurfSportOptionDto[];
 }
 
@@ -100,6 +115,17 @@ export interface BookingResponseDto {
   totalAmount: number;
   slotIds: number[];
   bookingTime: string;
+  status?: 'CONFIRMED' | 'CANCELLED';
+}
+
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
 }
 
 export interface PaymentRequestDto {
@@ -113,7 +139,7 @@ export interface PaymentResponseDto {
   payerUserId: number;
   turfOwnerId: number;
   amount: number;
-  status: 'INITIATED' | 'SUCCESS' | 'FAILED';
+  status: 'INITIATED' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
   createdAt: string;
 }
 
@@ -126,6 +152,7 @@ export interface NotificationResponse {
   recipientUserId: number;
   turfOwnerId: number;
   message: string;
+  read?: boolean;
   createdAt: string;
 }
 

@@ -1,26 +1,56 @@
 import { useQuery } from '@tanstack/react-query';
 import { getAllNotifications } from '../../api/notification.api';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageLoader } from '../../components/ui/Spinner';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Icon } from '../../components/ui/Icon';
 
 export default function AllNotifications() {
-  const { data, isLoading, isError } = useQuery({ queryKey: ['all-notifications'], queryFn: getAllNotifications });
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['all-notifications'],
+    queryFn: getAllNotifications,
+  });
 
-  if (isLoading) return <div className="p-8 text-center">Loading...</div>;
-  if (isError) return <div className="p-8 text-center text-red-500">Failed to load notifications.</div>;
+  if (isLoading) return <PageLoader label="Loading notifications..." />;
+  if (isError) {
+    return (
+      <div className="max-w-3xl mx-auto p-6">
+        <EmptyState icon={<Icon.X size={28} />} title="Couldn't load notifications" />
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">All Notifications</h1>
-      {!data?.length ? <p className="text-gray-500">No notifications.</p> : (
-        <ul className="space-y-3 max-w-2xl">
+    <div className="max-w-4xl mx-auto p-6 sm:p-8 animate-fade-in">
+      <PageHeader title="All notifications" subtitle="Platform-wide alert stream" />
+
+      {!data?.length ? (
+        <EmptyState icon={<Icon.Bell size={28} />} title="No notifications yet" />
+      ) : (
+        <div className="space-y-3">
           {data.map((n) => (
-            <li key={n.id} className="bg-white rounded shadow p-4 border-l-4 border-purple-500">
-              <p className="font-medium text-sm">{n.message}</p>
-              <p className="text-xs text-gray-400 mt-1">
-                {new Date(n.createdAt).toLocaleString()} · {n.type} · User {n.recipientUserId} · Owner {n.turfOwnerId}
-              </p>
-            </li>
+            <Card key={n.id} className="p-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${
+                    n.type === 'PAYMENT_SUCCESS'
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                      : 'bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300'
+                  }`}
+                >
+                  {n.type === 'PAYMENT_SUCCESS' ? <Icon.Receipt size={20} /> : <Icon.Calendar size={20} />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{n.message}</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                    {new Date(n.createdAt).toLocaleString()} · player #{n.recipientUserId} · owner #{n.turfOwnerId}
+                  </p>
+                </div>
+              </div>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

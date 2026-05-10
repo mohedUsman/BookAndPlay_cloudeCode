@@ -16,5 +16,6 @@ public class NotificationResponse {
     private Long recipientUserId;
     private Long turfOwnerId;
     private String message;
+    private boolean read;
     private LocalDateTime createdAt;
 }

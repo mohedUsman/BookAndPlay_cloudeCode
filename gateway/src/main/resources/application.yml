@@ -81,7 +81,7 @@ spring:
       globalcors:
         corsConfigurations:
           '[/**]':
-            allowedOrigins: "http://localhost:5173"
+            allowedOrigins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
             allowedMethods: "*"
             allowedHeaders: "*"
             allowCredentials: true
@@ -105,12 +105,15 @@ logging:
     org.springframework.cloud.gateway: INFO
     org.springframework.security: INFO
 
-# Public endpoints that bypass auth checks at gateway
-booknplay:
-  gateway:
-    public-paths:
-      - /api/users/login
-      - /api/users/register
-      - /swagger-ui/**
-      - /v3/api-docs/**
-      - /swagger-ui.html
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: when_authorized
+
+info:
+  app:
+    name: api-gateway

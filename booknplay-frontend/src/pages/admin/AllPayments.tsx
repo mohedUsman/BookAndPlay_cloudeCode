@@ -1,44 +1,96 @@
 import { useQuery } from '@tanstack/react-query';
 import { getAllPayments } from '../../api/payment.api';
+import { Card } from '../../components/ui/Card';
+import { Badge, paymentTone } from '../../components/ui/Badge';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageLoader } from '../../components/ui/Spinner';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Icon } from '../../components/ui/Icon';
 
 export default function AllPayments() {
-  const { data, isLoading, isError } = useQuery({ queryKey: ['all-payments'], queryFn: getAllPayments });
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['all-payments'],
+    queryFn: getAllPayments,
+  });
 
-  if (isLoading) return <div className="p-8 text-center">Loading...</div>;
-  if (isError) return <div className="p-8 text-center text-red-500">Failed to load payments.</div>;
+  if (isLoading) return <PageLoader label="Loading payments..." />;
+  if (isError) {
+    return (
+      <div className="max-w-6xl mx-auto p-6">
+        <EmptyState icon={<Icon.X size={28} />} title="Couldn't load payments" />
+      </div>
+    );
+  }
+
+  const successful = data?.filter((p) => p.status === 'SUCCESS') ?? [];
+  const totalRevenue = successful.reduce((s, p) => s + p.amount, 0);
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">All Payments</h1>
-      {!data?.length ? <p className="text-gray-500">No payments.</p> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="bg-green-700 text-white">
-                {['Payment ID', 'Booking ID', 'User ID', 'Amount', 'Status', 'Date'].map((h) => (
-                  <th key={h} className="px-4 py-2 text-left">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((p) => (
-                <tr key={p.paymentId} className="border-b hover:bg-gray-50">
-                  <td className="px-4 py-2">{p.paymentId}</td>
-                  <td className="px-4 py-2">{p.bookingId}</td>
-                  <td className="px-4 py-2">{p.payerUserId}</td>
-                  <td className="px-4 py-2">₹{p.amount.toFixed(2)}</td>
-                  <td className="px-4 py-2">
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${p.status === 'SUCCESS' ? 'bg-green-100 text-green-700' : p.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                      {p.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2">{new Date(p.createdAt).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="max-w-7xl mx-auto p-6 sm:p-8 animate-fade-in">
+      <PageHeader title="All payments" subtitle="Platform-wide payment activity" />
+
+      {data && data.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <Stat label="Transactions" value={data.length.toString()} icon={<Icon.Receipt size={20} />} />
+          <Stat label="Successful revenue" value={`₹${totalRevenue.toFixed(2)}`} icon={<Icon.Coin size={20} />} accent />
+          <Stat label="Refunded" value={data.filter((p) => p.status === 'REFUNDED').length.toString()} icon={<Icon.X size={20} />} />
         </div>
       )}
+
+      {!data?.length ? (
+        <EmptyState icon={<Icon.Receipt size={28} />} title="No payments yet" />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800">
+                  <th className="px-5 py-3">Payment</th>
+                  <th className="px-5 py-3">Booking</th>
+                  <th className="px-5 py-3">Payer</th>
+                  <th className="px-5 py-3">Amount</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {data.map((p) => (
+                  <tr key={p.paymentId} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
+                    <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">#{p.paymentId}</td>
+                    <td className="px-5 py-3 text-slate-700 dark:text-slate-300">#{p.bookingId}</td>
+                    <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{p.payerUserId}</td>
+                    <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">₹{p.amount.toFixed(2)}</td>
+                    <td className="px-5 py-3">
+                      <Badge tone={paymentTone(p.status)}>{p.status}</Badge>
+                    </td>
+                    <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{new Date(p.createdAt).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
+  );
+}
+
+function Stat({ label, value, icon, accent = false }: { label: string; value: string; icon: React.ReactNode; accent?: boolean }) {
+  return (
+    <Card className="p-5 flex items-center gap-4">
+      <div
+        className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+          accent
+            ? 'bg-emerald-600 text-white shadow-glow'
+            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+        }`}
+      >
+        {icon}
+      </div>
+      <div>
+        <p className="text-xs uppercase font-semibold tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+        <p className="text-2xl font-bold text-slate-900 dark:text-white">{value}</p>
+      </div>
+    </Card>
   );
 }

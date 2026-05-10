@@ -5,6 +5,7 @@ import com.booknplay.booking_services.dto.BookingRequestDto;
 import com.booknplay.booking_services.dto.BookingResponseDto;
 import com.booknplay.booking_services.dto.TurfDto;
 import com.booknplay.booking_services.entity.Booking;
+import com.booknplay.booking_services.entity.BookingStatus;
 import com.booknplay.booking_services.entity.Slot;
 import com.booknplay.booking_services.event.BookingCreatedEvent;
 import com.booknplay.booking_services.exception.CustomException;
@@ -14,9 +15,10 @@ import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao. OptimisticLockingFailureException;
-// NEW: Publisher to emit events post-commit
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -85,6 +87,7 @@ public class BookingServiceImpl implements BookingService {
                 .slots(slots)
                 .bookingTime(LocalDateTime.now())
                 .amount(totalAmount)
+                .status(BookingStatus.CONFIRMED)
                 .build();
 
         Booking saved = bookingRepository.save(booking);
@@ -103,18 +106,30 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public List<BookingResponseDto> getBookingsByUserId(Long userId) {
-        // Optional: could parallelize mapping for large lists; keeping unchanged for simplicity
         return bookingRepository.findByUserId(userId).stream()
                 .map(this::toDto)
                 .toList();
     }
 
     @Override
-    public List<BookingResponseDto> getAllBookings() {
-        // Optional: could parallelize mapping for large lists; keeping unchanged for simplicity
-        return bookingRepository.findAll().stream()
-                .map(this::toDto)
-                .toList();
+    public Page<BookingResponseDto> getAllBookings(Pageable pageable) {
+        return bookingRepository.findAll(pageable).map(this::toDto);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponseDto cancelBooking(Long bookingId, Long userId, boolean admin) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new CustomException("No booking found"));
+        if (!admin && !booking.getUserId().equals(userId)) {
+            throw new CustomException("You can only cancel your own bookings");
+        }
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            throw new CustomException("Booking is already cancelled");
+        }
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.getSlots().forEach(s -> s.setIsBooked(false));
+        return toDto(bookingRepository.save(booking));
     }
 
     private BookingResponseDto toDto(Booking booking) {
@@ -126,6 +141,7 @@ public class BookingServiceImpl implements BookingService {
                 .totalAmount(booking.getAmount())
                 .slotIds(slotIds)
                 .bookingTime(booking.getBookingTime())
+                .status(booking.getStatus() != null ? booking.getStatus().name() : null)
                 .build();
     }
 }

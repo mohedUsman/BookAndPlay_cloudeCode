@@ -5,10 +5,13 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 
 @Entity
@@ -44,6 +47,14 @@ public class Turf {
     @OneToMany(mappedBy = "turf", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<TurfSportOption> sportOptions = new ArrayList<>();
+
+    // Days of the week the turf is open. Empty/null = open every day (legacy behavior).
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "turf_operating_days", joinColumns = @JoinColumn(name = "turf_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "day_of_week", length = 16, nullable = false)
+    @Builder.Default
+    private Set<DayOfWeek> operatingDays = EnumSet.noneOf(DayOfWeek.class);
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

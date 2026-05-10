@@ -1,5 +1,5 @@
 import axiosClient from './axiosClient';
-import type { BookingRequestDto, BookingResponseDto, SlotDto } from '../types';
+import type { BookingRequestDto, BookingResponseDto, Page, SlotDto } from '../types';
 
 export const createBooking = async (data: BookingRequestDto): Promise<BookingResponseDto> => {
   const res = await axiosClient.post<BookingResponseDto>('/bookings', data);
@@ -16,8 +16,13 @@ export const getMyBookings = async (userId: number): Promise<BookingResponseDto[
   return res.data;
 };
 
-export const getAllBookings = async (): Promise<BookingResponseDto[]> => {
-  const res = await axiosClient.get<BookingResponseDto[]>('/bookings');
+export const getAllBookings = async (page = 0, size = 50): Promise<BookingResponseDto[]> => {
+  const res = await axiosClient.get<Page<BookingResponseDto>>('/bookings', { params: { page, size } });
+  return res.data.content;
+};
+
+export const cancelBooking = async (id: number): Promise<BookingResponseDto> => {
+  const res = await axiosClient.post<BookingResponseDto>(`/bookings/${id}/cancel`);
   return res.data;
 };
 

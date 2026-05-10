@@ -4,14 +4,17 @@ package com.booknplay.notification_services.service;
 import com.booknplay.notification_services.dto.BookingSuccessNotificationRequest;
 import com.booknplay.notification_services.dto.NotificationResponse;
 import com.booknplay.notification_services.dto.PaymentSuccessNotificationRequest;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface NotificationService {
-    NotificationResponse notifyBookingSuccess(BookingSuccessNotificationRequest request, String principalEmail);
-    NotificationResponse notifyPaymentSuccess(PaymentSuccessNotificationRequest request, String principalEmail);
+    NotificationResponse notifyBookingSuccess(BookingSuccessNotificationRequest request);
+    NotificationResponse notifyPaymentSuccess(PaymentSuccessNotificationRequest request);
 
-    List<NotificationResponse> getMyNotifications(String principalEmail);
-    List<NotificationResponse> getOwnerNotifications(String principalEmail);
-    List<NotificationResponse> getAllNotifications(String principalEmail);
+    Page<NotificationResponse> getMyNotifications(Long principalUserId, Pageable pageable);
+    Page<NotificationResponse> getOwnerNotifications(Long principalUserId, Pageable pageable);
+    Page<NotificationResponse> getAllNotifications(Pageable pageable);
+
+    long countUnread(Long principalUserId);
+    NotificationResponse markRead(Long notificationId, Long principalUserId);
 }

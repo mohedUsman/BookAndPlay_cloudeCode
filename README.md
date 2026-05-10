@@ -22,13 +22,13 @@ BooknPlay is a microservices-based system for turf discovery, booking, and payme
 
 #### Ports and Service IDs
 
-* Eureka Server: 8761 (spring.application.name=EUREKA-SERVER)
+* Eureka Server: 8761 (spring.application.name=discovery-server)
 * API Gateway: 8080 (spring.application.name=API-GATEWAY)
 * User Service: 8081 (spring.application.name=USER-SERVICE)
 * Booking Service: 8082 (spring.application.name=BOOKING-SERVICE)
-* Payment Service: 8083 (spring.application.name=PAYMENT-SERVICE) [placeholder]
-* Notification Service: 8084 (spring.application.name=NOTIFICATION-SERVICE) [placeholder]
-* Turf Service: 8085 (spring.application.name=TURF-SERVICE)
+* Turf Service: 8083 (spring.application.name=TURF-SERVICE)
+* Notification Service: 8084 (spring.application.name=NOTIFICATION-SERVICE)
+* Payment Service: 8086 (spring.application.name=PAYMENT-SERVICE)
 
 Note: Clients only call the gateway on 8080.
 

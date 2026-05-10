@@ -1,17 +1,6 @@
 package com.booknplay.booking_services.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.util.List;
-
-import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -29,6 +18,10 @@ public class Booking {
     private Long turfId;
     private Double amount;
     private LocalDateTime bookingTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private BookingStatus status;
 
     @ManyToMany
     @JoinTable(

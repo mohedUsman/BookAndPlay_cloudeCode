@@ -1,16 +1,17 @@
 package com.booknplay.booking_services.controller;
 
 
-import com.booknplay.booking_services.client.UserClient;
 import com.booknplay.booking_services.dto.BookingRequestDto;
 import com.booknplay.booking_services.dto.BookingResponseDto;
-import com.booknplay.booking_services.dto.UserDto;
 import com.booknplay.booking_services.exception.CustomException;
 import com.booknplay.booking_services.service.BookingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,18 +28,22 @@ import java.util.List;
 public class BookingController {
 
     private final BookingService bookingService;
-    private final UserClient userClient;
 
     @Operation(summary = "Create a booking (user only)",
-            description = "userId is resolved from the JWT subject — never from the request body.",
+            description = "userId is resolved from the JWT — never from the request body.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasRole('USER')")
     @PostMapping
     public ResponseEntity<BookingResponseDto> createBooking(@Valid @RequestBody BookingRequestDto dto,
                                                             @AuthenticationPrincipal Jwt principal) {
-        UserDto user = userClient.getUserByEmail(principal.getSubject());
-        BookingResponseDto response = bookingService.createBooking(dto, user.getId());
-        return ResponseEntity.status(201).body(response);
+        return ResponseEntity.status(201).body(bookingService.createBooking(dto, currentUserId(principal)));
+    }
+
+    @Operation(summary = "List my bookings")
+    @PreAuthorize("hasRole('USER')")
+    @GetMapping("/me")
+    public ResponseEntity<List<BookingResponseDto>> myBookings(@AuthenticationPrincipal Jwt principal) {
+        return ResponseEntity.ok(bookingService.getBookingsByUserId(currentUserId(principal)));
     }
 
     @Operation(summary = "Get booking by ID (owner of booking or admin)")
@@ -65,8 +70,15 @@ public class BookingController {
     @Operation(summary = "Get all bookings (admin only)")
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
-    public ResponseEntity<List<BookingResponseDto>> getAllBookings() {
-        return ResponseEntity.ok(bookingService.getAllBookings());
+    public ResponseEntity<Page<BookingResponseDto>> getAllBookings(@PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(bookingService.getAllBookings(pageable));
+    }
+
+    @Operation(summary = "Cancel a booking (owner of booking or admin)")
+    @PostMapping("/{bookingId}/cancel")
+    public ResponseEntity<BookingResponseDto> cancelBooking(@PathVariable Long bookingId,
+                                                            @AuthenticationPrincipal Jwt principal) {
+        return ResponseEntity.ok(bookingService.cancelBooking(bookingId, currentUserId(principal), isAdmin(principal)));
     }
 
     private boolean isAdmin(Jwt principal) {
@@ -75,10 +87,10 @@ public class BookingController {
     }
 
     private Long currentUserId(Jwt principal) {
-        UserDto user = userClient.getUserByEmail(principal.getSubject());
-        if (user == null || user.getId() == null) {
-            throw new CustomException("Could not resolve current user");
+        Long uid = principal.getClaim("uid");
+        if (uid == null) {
+            throw new CustomException("Token missing uid claim — please log in again");
         }
-        return user.getId();
+        return uid;
     }
 }

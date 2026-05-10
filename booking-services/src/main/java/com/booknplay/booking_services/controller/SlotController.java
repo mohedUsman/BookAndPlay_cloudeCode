@@ -1,8 +1,6 @@
 package com.booknplay.booking_services.controller;
 
-import com.booknplay.booking_services.client.UserClient;
 import com.booknplay.booking_services.dto.SlotDto;
-import com.booknplay.booking_services.dto.UserDto;
 import com.booknplay.booking_services.service.SlotService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -23,7 +21,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SlotController {
     private final SlotService slotService;
-    private final UserClient userClient;
 
     @Operation(
             summary = "Create slots for a turf (owner only)",
@@ -35,9 +32,11 @@ public class SlotController {
     @PostMapping
     public ResponseEntity<List<SlotDto>> createSlots(@Valid @RequestBody SlotDto dto,
                                                      @AuthenticationPrincipal Jwt principal){
-
-        UserDto user = userClient.getUserByEmail(principal.getSubject());
-        return ResponseEntity.ok(slotService.createSlots(dto, user.getId()));
+        Long uid = principal.getClaim("uid");
+        if (uid == null) {
+            throw new IllegalStateException("Token missing uid claim — please log in again");
+        }
+        return ResponseEntity.ok(slotService.createSlots(dto, uid));
     }
 
     @Operation(summary = "Get available slots for a turf on a given date")

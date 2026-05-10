@@ -50,7 +50,8 @@ public class SecurityConfig {
                                 "/turf/swagger-ui/**", "/turf/v3/api-docs/**",
                                 "/booking/swagger-ui/**", "/booking/v3/api-docs/**",
                                 "/payment/swagger-ui/**", "/payment/v3/api-docs/**",
-                                "/notification/swagger-ui/**", "/notification/v3/api-docs/**")
+                                "/notification/swagger-ui/**", "/notification/v3/api-docs/**",
+                                "/actuator/health", "/actuator/info")
                         .permitAll()
                         .anyExchange().authenticated()
                 )

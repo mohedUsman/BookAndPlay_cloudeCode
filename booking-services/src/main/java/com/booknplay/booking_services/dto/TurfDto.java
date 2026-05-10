@@ -2,7 +2,9 @@ package com.booknplay.booking_services.dto;
 
 import lombok.Data;
 
+import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.Set;
 
 @Data
 public class TurfDto {
@@ -12,5 +14,6 @@ public class TurfDto {
     private Double pricePerHour;
     private LocalTime availableFrom;
     private LocalTime availableTo;
-    private AddressDto address; // aligns with simplified address in turf-service
+    private Set<DayOfWeek> operatingDays;
+    private AddressDto address;
 }

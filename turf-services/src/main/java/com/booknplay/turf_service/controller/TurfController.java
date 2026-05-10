@@ -2,11 +2,9 @@ package com.booknplay.turf_service.controller;
 
 import com.booknplay.turf_service.dto.TurfRequestDto;
 import com.booknplay.turf_service.dto.TurfResponseDto;
+import com.booknplay.turf_service.entity.SportType;
 import com.booknplay.turf_service.service.TurfService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,54 +24,57 @@ public class TurfController {
 
     private final TurfService turfService;
 
-    @Operation(summary = "Create a new turf (owner only)",
-            description = "Creates a turf owned by the authenticated user. Requires ROLE_OWNER.")
-    @ApiResponse(responseCode = "200", description = "Turf created",
-            content = @Content(schema = @Schema(implementation = TurfResponseDto.class)))
+    @Operation(summary = "Create a new turf (owner only)")
     @PreAuthorize("hasRole('OWNER')")
     @PostMapping
     public ResponseEntity<TurfResponseDto> addTurf(@Valid @RequestBody TurfRequestDto dto,
                                                    @AuthenticationPrincipal Jwt principal) {
-        return ResponseEntity.ok(turfService.addTurf(dto, principal.getSubject()));
+        return ResponseEntity.ok(turfService.addTurf(dto, uid(principal)));
     }
 
-    @Operation(summary = "Get turf by ID",
-            description = "Fetches a turf by its ID. Any authenticated user may access.")
+    @Operation(summary = "Get turf by ID (any authenticated user)")
     @GetMapping("/{id}")
     public ResponseEntity<TurfResponseDto> getTurf(@PathVariable Long id) {
         return ResponseEntity.ok(turfService.getTurfById(id));
     }
 
-    @Operation(summary = "Update my turf (owner only)",
-            description = "Owner identity is taken from the JWT; service layer enforces ownership.")
+    @Operation(summary = "Update my turf (owner only)")
     @PreAuthorize("hasRole('OWNER')")
     @PutMapping("/{turfId}")
     public ResponseEntity<TurfResponseDto> updateTurf(@PathVariable Long turfId,
                                                       @Valid @RequestBody TurfRequestDto dto,
                                                       @AuthenticationPrincipal Jwt principal) {
-        return ResponseEntity.ok(turfService.updateTurfById(turfId, dto, principal.getSubject()));
+        return ResponseEntity.ok(turfService.updateTurfById(turfId, dto, uid(principal)));
     }
 
-    @Operation(summary = "Delete my turf (owner only)",
-            description = "Owner identity is taken from the JWT; service layer enforces ownership.")
+    @Operation(summary = "Delete my turf (owner only)")
     @PreAuthorize("hasRole('OWNER')")
     @DeleteMapping("/{turfId}")
     public ResponseEntity<Void> deleteTurf(@PathVariable Long turfId,
                                            @AuthenticationPrincipal Jwt principal) {
-        turfService.deleteTurfById(turfId, principal.getSubject());
+        turfService.deleteTurfById(turfId, uid(principal));
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "List all turfs (any authenticated user)")
+    @Operation(summary = "List turfs with optional city + sport filters")
     @GetMapping
-    public ResponseEntity<List<TurfResponseDto>> all() {
-        return ResponseEntity.ok(turfService.getAllTurfs());
+    public ResponseEntity<List<TurfResponseDto>> all(@RequestParam(required = false) String city,
+                                                     @RequestParam(required = false) SportType sport) {
+        return ResponseEntity.ok(turfService.getAllTurfs(city, sport));
     }
 
     @Operation(summary = "List my turfs (owner only)")
     @PreAuthorize("hasRole('OWNER')")
     @GetMapping("/me")
     public ResponseEntity<List<TurfResponseDto>> myTurfs(@AuthenticationPrincipal Jwt principal) {
-        return ResponseEntity.ok(turfService.getMyTurfs(principal.getSubject()));
+        return ResponseEntity.ok(turfService.getMyTurfs(uid(principal)));
+    }
+
+    private static Long uid(Jwt principal) {
+        Long uid = principal.getClaim("uid");
+        if (uid == null) {
+            throw new IllegalStateException("Token missing uid claim — please log in again");
+        }
+        return uid;
     }
 }

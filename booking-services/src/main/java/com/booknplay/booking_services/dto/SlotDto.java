@@ -20,10 +20,8 @@ public class SlotDto {
     @FutureOrPresent
     private LocalDate date;
 
-    @NotNull
+    // Populated by the server in responses; not required on POST (computed from the turf's availability window)
     private LocalTime from;
-
-    @NotNull
     private LocalTime to;
 
     private boolean booked;

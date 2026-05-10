@@ -1,20 +1,18 @@
     package com.booknplay.payment_services.service;
 
     import com.booknplay.payment_services.client.BookingClient;
-    import com.booknplay.payment_services.client.UserClient;
     import com.booknplay.payment_services.dto.BookingDto;
     import com.booknplay.payment_services.dto.PaymentRequestDto;
     import com.booknplay.payment_services.dto.PaymentResponseDto;
-    import com.booknplay.payment_services.dto.UserDto;
     import com.booknplay.payment_services.entity.Payment;
     import com.booknplay.payment_services.entity.PaymentStatus;
     import com.booknplay.payment_services.event.PaymentCreatedEvent;
     import com.booknplay.payment_services.exception.CustomException;
+    import com.booknplay.payment_services.exception.DuplicatePaymentException;
     import com.booknplay.payment_services.repository.PaymentRepository;
     import lombok.RequiredArgsConstructor;
-    import org.springframework.stereotype.Service;
-// NEW: Publisher to emit events
     import org.springframework.context.ApplicationEventPublisher;
+    import org.springframework.stereotype.Service;
 
     import java.util.List;
 
@@ -24,33 +22,31 @@
 
         private final PaymentRepository paymentRepository;
         private final BookingClient bookingClient;
-        private final UserClient userClient;
-        private final ApplicationEventPublisher eventPublisher; // NEW: Injected publisher
+        private final ApplicationEventPublisher eventPublisher;
 
         @Override
-        public PaymentResponseDto initiatePayment(PaymentRequestDto request, String principalEmail) {
+        public PaymentResponseDto initiatePayment(PaymentRequestDto request, Long principalUserId) {
             if (request.getBookingId() == null) {
                 throw new CustomException("bookingId is required");
             }
-
-            // Resolve principal as user
-            UserDto principalUser = userClient.getUserByEmail(principalEmail);
-            if (principalUser == null || principalUser.getId() == null) {
-                throw new CustomException("Authenticated user not found");
+            if (principalUserId == null) {
+                throw new CustomException("Authenticated user id missing from token");
             }
 
-            // Load booking
+            // Reject duplicate payment for the same booking
+            paymentRepository.findByBookingId(request.getBookingId()).ifPresent(existing -> {
+                throw new DuplicatePaymentException("A payment already exists for booking " + request.getBookingId());
+            });
+
             BookingDto booking = bookingClient.getBookingById(request.getBookingId());
             if (booking == null) {
                 throw new CustomException("Booking not found");
             }
 
-            // Authorization: only booking owner can pay
-            if (!booking.getUserId().equals(principalUser.getId())) {
+            if (!booking.getUserId().equals(principalUserId)) {
                 throw new CustomException("You can only pay for your own booking");
             }
 
-            // Determine amount: use booking.totalAmount if request.amount is null; else validate request.amount
             double amount = booking.getTotalAmount() != null ? booking.getTotalAmount() : 0.0;
             if (request.getAmount() != null) {
                 if (request.getAmount() <= 0) {
@@ -62,92 +58,67 @@
                 throw new CustomException("Amount to pay must be greater than zero");
             }
 
-            Long turfOwnerId = null; // placeholder, unchanged
+            Long turfOwnerId = null; // resolved from turf-service in a future iteration
 
             Payment payment = Payment.builder()
                     .bookingId(booking.getBookingId())
-                    .payerUserId(principalUser.getId())
+                    .payerUserId(principalUserId)
                     .turfOwnerId(turfOwnerId)
                     .amount(amount)
-                    .status(PaymentStatus.SUCCESS) // simulate successful charge
+                    .status(PaymentStatus.SUCCESS)
                     .build();
 
             Payment saved = paymentRepository.save(payment);
 
-            // NEW: Publish event AFTER COMMIT handled by async listener (Transaction handled by repository save)
             eventPublisher.publishEvent(new PaymentCreatedEvent(saved.getId(), saved.getBookingId(), saved.getPayerUserId(), saved.getAmount()));
 
             return toResponse(saved);
         }
 
         @Override
-        public PaymentResponseDto getPaymentById(Long paymentId, String principalEmail) {
-            UserDto principal = userClient.getUserByEmail(principalEmail);
+        public PaymentResponseDto getPaymentById(Long paymentId, Long principalUserId, boolean admin, boolean owner) {
             Payment payment = paymentRepository.findById(paymentId)
                     .orElseThrow(() -> new CustomException("Payment not found"));
 
-            if (isAdmin(principal)) {
+            if (admin) return toResponse(payment);
+            if (owner && payment.getTurfOwnerId() != null && principalUserId.equals(payment.getTurfOwnerId())) {
                 return toResponse(payment);
             }
-            if (isOwner(principal) && payment.getTurfOwnerId() != null && principal.getId().equals(payment.getTurfOwnerId())) {
-                return toResponse(payment);
-            }
-            if (payment.getPayerUserId().equals(principal.getId())) {
+            if (payment.getPayerUserId().equals(principalUserId)) {
                 return toResponse(payment);
             }
             throw new CustomException("Not authorized to view this payment");
         }
 
         @Override
-        public List<PaymentResponseDto> getMyPayments(String principalEmail) {
-            UserDto principal = userClient.getUserByEmail(principalEmail);
-            var payments = paymentRepository.findByPayerUserId(principal.getId());
-
-            // CHANGED: Parallelize mapping for large lists
-            boolean parallelize = payments.size() >= 50; // NEW threshold
-            return (parallelize ? payments.parallelStream() : payments.stream())
-                    .map(this::toResponse)
-                    .toList(); // CHANGED
+        public List<PaymentResponseDto> getMyPayments(Long principalUserId) {
+            var payments = paymentRepository.findByPayerUserId(principalUserId);
+            return payments.stream().map(this::toResponse).toList();
         }
 
         @Override
-        public List<PaymentResponseDto> getOwnerPayments(String principalEmail) {
-            UserDto principal = userClient.getUserByEmail(principalEmail);
-            if (!isOwner(principal) && !isAdmin(principal)) {
-                throw new CustomException("Only owners or admins can view owner payments");
-            }
-            var payments = paymentRepository.findByTurfOwnerId(principal.getId());
-
-            // CHANGED: Parallelize mapping for large lists
-            boolean parallelize = payments.size() >= 50; // NEW threshold
-            return (parallelize ? payments.parallelStream() : payments.stream())
-                    .map(this::toResponse)
-                    .toList(); // CHANGED
+        public List<PaymentResponseDto> getOwnerPayments(Long principalUserId) {
+            var payments = paymentRepository.findByTurfOwnerId(principalUserId);
+            return payments.stream().map(this::toResponse).toList();
         }
 
         @Override
-        public List<PaymentResponseDto> getAllPayments(String principalEmail) {
-            UserDto principal = userClient.getUserByEmail(principalEmail);
-            if (!isAdmin(principal)) {
-                throw new CustomException("Only admins can view all payments");
+        public List<PaymentResponseDto> getAllPayments() {
+            return paymentRepository.findAll().stream().map(this::toResponse).toList();
+        }
+
+        @Override
+        public PaymentResponseDto refund(Long paymentId, Long principalUserId, boolean admin) {
+            Payment payment = paymentRepository.findById(paymentId)
+                    .orElseThrow(() -> new CustomException("Payment not found"));
+            if (!admin && !payment.getPayerUserId().equals(principalUserId)) {
+                throw new CustomException("Only the payer or an admin can refund this payment");
             }
-            var payments = paymentRepository.findAll();
-
-            // CHANGED: Parallelize mapping for large lists
-            boolean parallelize = payments.size() >= 50; // NEW threshold
-            return (parallelize ? payments.parallelStream() : payments.stream())
-                    .map(this::toResponse)
-                    .toList(); // CHANGED
-        }
-
-        private boolean isAdmin(UserDto user) {
-            return user != null && user.getRoles() != null &&
-                    user.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equalsIgnoreCase(r.getName()));
-        }
-
-        private boolean isOwner(UserDto user) {
-            return user != null && user.getRoles() != null &&
-                    user.getRoles().stream().anyMatch(r -> "ROLE_OWNER".equalsIgnoreCase(r.getName()));
+            if (payment.getStatus() == PaymentStatus.REFUNDED) {
+                throw new CustomException("Payment is already refunded");
+            }
+            payment.setStatus(PaymentStatus.REFUNDED);
+            return toResponse(paymentRepository.save(payment));
         }
 
         private PaymentResponseDto toResponse(Payment p) {

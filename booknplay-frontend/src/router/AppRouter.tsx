@@ -23,14 +23,20 @@ import AllPayments from '../pages/admin/AllPayments';
 import AllNotifications from '../pages/admin/AllNotifications';
 
 function Unauthorized() {
-  return <div className="p-8 text-center text-red-500 text-lg">Access denied — you don't have permission to view this page.</div>;
+  return (
+    <div className="max-w-lg mx-auto mt-20 p-8 text-center bg-white dark:bg-slate-900/70 dark:backdrop-blur rounded-2xl shadow-sm dark:shadow-xl dark:shadow-black/30 ring-1 ring-slate-200 dark:ring-slate-800">
+      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300 mb-4 text-2xl">⛔</div>
+      <h2 className="text-xl font-bold text-slate-900 dark:text-white">Access denied</h2>
+      <p className="text-slate-500 dark:text-slate-400 mt-2">You don't have permission to view this page.</p>
+    </div>
+  );
 }
 
 export default function AppRouter() {
   return (
     <BrowserRouter>
       <Navbar />
-      <main className="min-h-screen bg-gray-50">
+      <main className="min-h-screen">
         <Routes>
           <Route path="/" element={<Navigate to="/turfs" replace />} />
           <Route path="/login" element={<Login />} />

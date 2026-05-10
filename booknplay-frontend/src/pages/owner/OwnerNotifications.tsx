@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { getOwnerNotifications } from '../../api/notification.api';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageLoader } from '../../components/ui/Spinner';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Icon } from '../../components/ui/Icon';
 
 export default function OwnerNotifications() {
   const { data, isLoading, isError } = useQuery({
@@ -7,23 +12,43 @@ export default function OwnerNotifications() {
     queryFn: getOwnerNotifications,
   });
 
-  if (isLoading) return <div className="p-8 text-center">Loading...</div>;
-  if (isError) return <div className="p-8 text-center text-red-500">Failed to load notifications.</div>;
+  if (isLoading) return <PageLoader label="Loading alerts..." />;
+  if (isError) {
+    return (
+      <div className="max-w-3xl mx-auto p-6">
+        <EmptyState icon={<Icon.X size={28} />} title="Couldn't load alerts" />
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">Owner Notifications</h1>
+    <div className="max-w-3xl mx-auto p-6 sm:p-8 animate-fade-in">
+      <PageHeader title="Owner alerts" subtitle="New bookings and payments for your turfs" />
+
       {!data?.length ? (
-        <p className="text-gray-500">No notifications yet.</p>
+        <EmptyState
+          icon={<Icon.Bell size={28} />}
+          title="No alerts yet"
+          message="You'll see new bookings and payments here as soon as players reserve your turfs."
+        />
       ) : (
-        <ul className="space-y-3">
+        <div className="space-y-3">
           {data.map((n) => (
-            <li key={n.id} className="bg-white rounded shadow p-4 border-l-4 border-blue-500">
-              <p className="font-medium text-sm">{n.message}</p>
-              <p className="text-xs text-gray-400 mt-1">{new Date(n.createdAt).toLocaleString()} · {n.type}</p>
-            </li>
+            <Card key={n.id} className="p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
+                  {n.type === 'PAYMENT_SUCCESS' ? <Icon.Receipt size={20} /> : <Icon.Calendar size={20} />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{n.message}</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                    {new Date(n.createdAt).toLocaleString()} · player #{n.recipientUserId}
+                  </p>
+                </div>
+              </div>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

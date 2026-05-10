@@ -1,19 +1,21 @@
 package com.booknplay.turf_service.service.impl;
 
-import com.booknplay.turf_service.client.UserClient;
+import com.booknplay.turf_service.dto.AddressDto;
+import com.booknplay.turf_service.dto.TurfRequestDto;
+import com.booknplay.turf_service.dto.TurfResponseDto;
 import com.booknplay.turf_service.dto.TurfSportOptionDto;
-import com.booknplay.turf_service.dto.*;
 import com.booknplay.turf_service.entity.Address;
+import com.booknplay.turf_service.entity.SportType;
 import com.booknplay.turf_service.entity.Turf;
 import com.booknplay.turf_service.entity.TurfSportOption;
 import com.booknplay.turf_service.exception.CustomException;
 import com.booknplay.turf_service.repository.TurfRepository;
-
 import com.booknplay.turf_service.service.TurfService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -23,25 +25,17 @@ import java.util.stream.Collectors;
 public class TurfServiceImpl implements TurfService {
 
     private final TurfRepository turfRepository;
-    private final UserClient userClient;
 
     @Override
-    public TurfResponseDto addTurf(TurfRequestDto dto, String ownerEmail) {
-        log.info("Adding turf for owner email={}", ownerEmail);
-        UserDto owner = userClient.getUserByEmail(ownerEmail);
-        validateOwnerRole(owner, ownerEmail);
-
+    public TurfResponseDto addTurf(TurfRequestDto dto, Long ownerId) {
         Turf turf = toEntity(dto);
-        turf.setOwnerId(owner.getId());
+        turf.setOwnerId(ownerId);
         return toResponse(turfRepository.save(turf));
     }
 
     @Override
-    public TurfResponseDto updateTurfById(Long turfId, TurfRequestDto dto, String ownerEmail) {
-        UserDto owner = userClient.getUserByEmail(ownerEmail);
-        validateOwnerRole(owner, ownerEmail);
-
-        Turf turf = turfRepository.findByIdAndOwnerId(turfId, owner.getId())
+    public TurfResponseDto updateTurfById(Long turfId, TurfRequestDto dto, Long ownerId) {
+        Turf turf = turfRepository.findByIdAndOwnerId(turfId, ownerId)
                 .orElseThrow(() -> new CustomException("Turf not found or not owned by you"));
 
         applyUpdates(turf, dto);
@@ -50,13 +44,9 @@ public class TurfServiceImpl implements TurfService {
     }
 
     @Override
-    public void deleteTurfById(Long turfId, String ownerEmail) {
-        UserDto owner = userClient.getUserByEmail(ownerEmail);
-        validateOwnerRole(owner, ownerEmail);
-
-        Turf turf = turfRepository.findByIdAndOwnerId(turfId, owner.getId())
+    public void deleteTurfById(Long turfId, Long ownerId) {
+        Turf turf = turfRepository.findByIdAndOwnerId(turfId, ownerId)
                 .orElseThrow(() -> new CustomException("Turf not found or not owned by you"));
-
         turfRepository.delete(turf);
     }
 
@@ -68,28 +58,22 @@ public class TurfServiceImpl implements TurfService {
     }
 
     @Override
-    public List<TurfResponseDto> getAllTurfs() {
-        return turfRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
-    }
-
-    @Override
-    public List<TurfResponseDto> getMyTurfs(String ownerEmailId) { // CHANGE
-        log.info("Listing turfs for owner email={}", ownerEmailId);
-        UserDto owner = userClient.getUserByEmail(ownerEmailId);
-        validateOwnerRole(owner, ownerEmailId);
-
-        return turfRepository.findByOwnerId(owner.getId())
-                .stream()
+    public List<TurfResponseDto> getAllTurfs(String city, SportType sport) {
+        List<Turf> turfs = turfRepository.findAll();
+        return turfs.stream()
+                .filter(t -> city == null || (t.getAddress() != null && city.equalsIgnoreCase(t.getAddress().getCity())))
+                .filter(t -> sport == null || (t.getSportOptions() != null &&
+                        t.getSportOptions().stream().anyMatch(o -> o.getSportType() == sport)))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
-    private void validateOwnerRole(UserDto owner, String ownerEmail) {
-        if (owner == null || owner.getRoles() == null ||
-                owner.getRoles().stream().noneMatch(role -> "ROLE_OWNER".equalsIgnoreCase(role.getName()))) {
-            log.warn("Unauthorized: user={} is not an owner", ownerEmail);
-            throw new CustomException("Only owners can perform this action.");
-        }
+    @Override
+    public List<TurfResponseDto> getMyTurfs(Long ownerId) {
+        return turfRepository.findByOwnerId(ownerId)
+                .stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
     private Turf toEntity(TurfRequestDto dto) {
@@ -98,6 +82,9 @@ public class TurfServiceImpl implements TurfService {
                 .pricePerHour(dto.getPricePerHour())
                 .availableFrom(dto.getAvailableFrom())
                 .availableTo(dto.getAvailableTo())
+                .operatingDays(dto.getOperatingDays() == null
+                        ? EnumSet.noneOf(java.time.DayOfWeek.class)
+                        : EnumSet.copyOf(dto.getOperatingDays()))
                 .build();
 
         turf.setAddress(Address.builder()
@@ -122,6 +109,9 @@ public class TurfServiceImpl implements TurfService {
         turf.setPricePerHour(dto.getPricePerHour());
         turf.setAvailableFrom(dto.getAvailableFrom());
         turf.setAvailableTo(dto.getAvailableTo());
+        turf.setOperatingDays(dto.getOperatingDays() == null
+                ? EnumSet.noneOf(java.time.DayOfWeek.class)
+                : EnumSet.copyOf(dto.getOperatingDays()));
         if (turf.getAddress() == null) {
             turf.setAddress(new Address());
         }
@@ -163,6 +153,9 @@ public class TurfServiceImpl implements TurfService {
                 .pricePerHour(turf.getPricePerHour())
                 .availableFrom(turf.getAvailableFrom())
                 .availableTo(turf.getAvailableTo())
+                .operatingDays(turf.getOperatingDays() == null
+                        ? java.util.Collections.emptySet()
+                        : EnumSet.copyOf(turf.getOperatingDays()))
                 .sportOptions(optionDtos)
                 .build();
     }

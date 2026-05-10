@@ -18,4 +18,5 @@ public class BookingResponseDto {
     private Double totalAmount;
     private List<Long> slotIds;
     private LocalDateTime bookingTime;
+    private String status;
 }
