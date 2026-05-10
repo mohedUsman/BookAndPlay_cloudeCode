@@ -21,6 +21,10 @@ public class JwtService {
     @Value("${jwt.expirationMs}")
     private int jwtExpirationMs;
 
+    public int getExpirationMs() {
+        return jwtExpirationMs;
+    }
+
     public String generateToken(Authentication authentication){
         UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
         List<String> roles = userPrincipal.getAuthorities().stream()

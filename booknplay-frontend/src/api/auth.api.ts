@@ -1,8 +1,8 @@
 import axiosClient from './axiosClient';
-import type { LoginRequest, RegisterRequest } from '../types';
+import type { AuthResponse, LoginRequest, RegisterRequest } from '../types';
 
-export const login = async (data: LoginRequest): Promise<string> => {
-  const res = await axiosClient.post<string>('/users/login', data);
+export const login = async (data: LoginRequest): Promise<AuthResponse> => {
+  const res = await axiosClient.post<AuthResponse>('/users/login', data);
   return res.data;
 };
 

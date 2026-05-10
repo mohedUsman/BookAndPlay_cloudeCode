@@ -97,7 +97,8 @@ eureka:
 
 security:
   jwt:
-    secret: booknplay_very_strong_jwt_key_123456!
+    # Override with SECURITY_JWT_SECRET env var in non-local environments
+    secret: ${SECURITY_JWT_SECRET:booknplay_very_strong_jwt_key_123456!}
 
 logging:
   level:

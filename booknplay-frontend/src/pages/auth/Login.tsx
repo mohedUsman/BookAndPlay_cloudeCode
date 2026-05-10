@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 
 const schema = z.object({
   email: z.string().email('Invalid email'),
-  password: z.string().min(6, 'Min 6 characters'),
+  password: z.string().min(8, 'Min 8 characters'),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -24,8 +24,8 @@ export default function Login() {
   const onSubmit = async (data: FormData) => {
     try {
       setError('');
-      const token = await login(data);
-      setToken(token);
+      const auth = await login(data);
+      setToken(auth.accessToken);
       // Redirect based on role decoded from token — AuthContext updates synchronously
       setTimeout(() => {
         if (hasRole('ROLE_ADMIN')) navigate('/admin/bookings');

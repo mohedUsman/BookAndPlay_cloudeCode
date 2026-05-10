@@ -1,5 +1,6 @@
 package com.booknplay.userservice.serviceimpl;
 
+import com.booknplay.userservice.dto.AuthResponse;
 import com.booknplay.userservice.dto.LoginRequest;
 import com.booknplay.userservice.dto.UserDto;
 import com.booknplay.userservice.entity.Role;
@@ -20,7 +21,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -85,11 +88,16 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public String login(LoginRequest request) {
+    public AuthResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        return jwtService.generateToken(authentication);
+        String token = jwtService.generateToken(authentication);
+        Instant expiresAt = Instant.now().plusMillis(jwtService.getExpirationMs());
+        List<String> roles = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+        return new AuthResponse(token, "Bearer", expiresAt, request.getEmail(), roles);
     }
 }

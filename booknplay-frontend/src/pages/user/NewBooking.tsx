@@ -3,15 +3,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createBooking } from '../../api/booking.api';
 import { getTurfById } from '../../api/turf.api';
-import { useAuth } from '../../context/AuthContext';
-import { jwtDecode } from 'jwt-decode';
-
-interface JwtPayload { sub: string; id?: number; }
 
 export default function NewBooking() {
   const { state } = useLocation() as { state: { turfId: number; slotIds: number[] } };
   const navigate = useNavigate();
-  const { token } = useAuth();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -29,9 +24,7 @@ export default function NewBooking() {
     try {
       setLoading(true);
       setError('');
-      const decoded = jwtDecode<JwtPayload & { id: number }>(token!);
-      const userId = decoded.id;
-      const booking = await createBooking({ userId, turfId: state.turfId, slotIds: state.slotIds });
+      const booking = await createBooking({ turfId: state.turfId, slotIds: state.slotIds });
       navigate('/payments', { state: { bookingId: booking.bookingId, amount: booking.totalAmount } });
     } catch {
       setError('Booking failed. Slots may have been taken. Please try again.');

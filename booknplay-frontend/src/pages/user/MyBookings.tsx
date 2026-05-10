@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
+import axiosClient from '../../api/axiosClient';
 import { getMyBookings } from '../../api/booking.api';
-import { useAuth } from '../../context/AuthContext';
-import { jwtDecode } from 'jwt-decode';
-
-interface JwtPayload { id: number; }
+import type { UserDto } from '../../types';
 
 export default function MyBookings() {
-  const { token } = useAuth();
-  const userId = token ? jwtDecode<JwtPayload>(token).id : 0;
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: async () => (await axiosClient.get<UserDto>('/users/me')).data,
+  });
+  const userId = me?.id ?? 0;
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['my-bookings', userId],

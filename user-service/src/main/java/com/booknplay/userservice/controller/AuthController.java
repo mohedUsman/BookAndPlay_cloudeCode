@@ -1,5 +1,6 @@
 package com.booknplay.userservice.controller;
 
+import com.booknplay.userservice.dto.AuthResponse;
 import com.booknplay.userservice.dto.LoginRequest;
 import com.booknplay.userservice.dto.UserDto;
 import com.booknplay.userservice.service.AuthService;
@@ -26,21 +27,19 @@ public class AuthController {
     private final AuthService authService;
 
     @Operation(summary = "Register a new user",
-            description = "User Registration through this api, If no role is provided default ROLE_USER it will take" +
-                    "Only user with TURF_OWNER can create the ROLE_ADMIN")
+            description = "Defaults to ROLE_USER when roles are omitted. Only ROLE_OWNER can grant ROLE_ADMIN.")
     @PostMapping("/register")
     public ResponseEntity<String> register(@Valid @RequestBody UserDto request) {
         logger.info("Register API called with email: {}", request.getEmail());
-        String result = authService.register(request);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(authService.register(request));
     }
 
-    @Operation(summary = "Login with email and password")
+    @Operation(summary = "Login with email and password",
+            description = "Returns JSON: { accessToken, tokenType, expiresAt, email, roles }")
     @PostMapping("/login")
-    public ResponseEntity<String> login(@Valid @RequestBody LoginRequest request) {
-        String token = authService.login(request);
-        logger.info("User registration successful for email: {}", request.getEmail());
-
-        return ResponseEntity.ok(token);
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        AuthResponse response = authService.login(request);
+        logger.info("Login successful for email: {}", request.getEmail());
+        return ResponseEntity.ok(response);
     }
 }

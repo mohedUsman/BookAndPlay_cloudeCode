@@ -26,13 +26,14 @@ public class SlotController {
     private final UserClient userClient;
 
     @Operation(
-            summary = "Create slots for a turf (owner)",
+            summary = "Create slots for a turf (owner only)",
             description = "Generates 60-minute slots for the given turf and date based on the turf's availability window. "
                     + "Enforces that the authenticated user is the owner of the turf",
             security = @SecurityRequirement(name = "bearerAuth")
     )
+    @PreAuthorize("hasRole('OWNER')")
     @PostMapping
-    public ResponseEntity<List<SlotDto>> createSlots(@RequestBody SlotDto dto,
+    public ResponseEntity<List<SlotDto>> createSlots(@Valid @RequestBody SlotDto dto,
                                                      @AuthenticationPrincipal Jwt principal){
 
         UserDto user = userClient.getUserByEmail(principal.getSubject());

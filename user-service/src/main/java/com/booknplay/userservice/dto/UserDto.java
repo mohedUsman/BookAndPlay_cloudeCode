@@ -2,6 +2,7 @@ package com.booknplay.userservice.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -20,10 +21,14 @@ public class UserDto {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 6, max = 255, message = "Password must be between 6 and 255 characters")
+    @Size(min = 8, max = 255, message = "Password must be between 8 and 255 characters")
+    @Pattern(
+            regexp = "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            message = "Password must contain at least one letter and one digit"
+    )
     private String password;
 
-    @Size(max = 10, min =10, message = "Phone must be at most 10 digits")
+    @Pattern(regexp = "^$|^\\d{10}$", message = "Phone must be exactly 10 digits")
     private String phone;
 
     private Set<@NotBlank(message = "Role must not be blank") String> roles;

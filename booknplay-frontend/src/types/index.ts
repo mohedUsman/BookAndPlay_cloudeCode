@@ -3,6 +3,14 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface AuthResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresAt: string;
+  email: string;
+  roles: string[];
+}
+
 export interface RegisterRequest {
   name: string;
   email: string;
@@ -81,7 +89,6 @@ export interface SlotDto {
 }
 
 export interface BookingRequestDto {
-  userId: number;
   turfId: number;
   slotIds: number[];
 }
