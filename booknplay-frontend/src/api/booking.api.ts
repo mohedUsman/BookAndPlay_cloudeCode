@@ -1,0 +1,32 @@
+import axiosClient from './axiosClient';
+import type { BookingRequestDto, BookingResponseDto, SlotDto } from '../types';
+
+export const createBooking = async (data: BookingRequestDto): Promise<BookingResponseDto> => {
+  const res = await axiosClient.post<BookingResponseDto>('/bookings', data);
+  return res.data;
+};
+
+export const getBookingById = async (id: number): Promise<BookingResponseDto> => {
+  const res = await axiosClient.get<BookingResponseDto>(`/bookings/${id}`);
+  return res.data;
+};
+
+export const getMyBookings = async (userId: number): Promise<BookingResponseDto[]> => {
+  const res = await axiosClient.get<BookingResponseDto[]>(`/bookings/user/${userId}`);
+  return res.data;
+};
+
+export const getAllBookings = async (): Promise<BookingResponseDto[]> => {
+  const res = await axiosClient.get<BookingResponseDto[]>('/bookings');
+  return res.data;
+};
+
+export const createSlots = async (data: Omit<SlotDto, 'id' | 'booked'>): Promise<SlotDto[]> => {
+  const res = await axiosClient.post<SlotDto[]>('/bookings/slots', data);
+  return res.data;
+};
+
+export const getSlotsByTurf = async (turfId: number, date: string): Promise<SlotDto[]> => {
+  const res = await axiosClient.get<SlotDto[]>('/bookings/slots', { params: { turfId, date } });
+  return res.data;
+};
