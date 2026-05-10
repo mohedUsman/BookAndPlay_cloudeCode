@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,6 +68,14 @@ public class SlotServiceImpl implements SlotService {
 
         List<Slot> savedSlots = slotRepository.saveAll(toCreate);
         return savedSlots.stream().map(this::mapToDto).toList();
+    }
+
+    @Override
+    public List<SlotDto> getSlotsByTurfAndDate(Long turfId, LocalDate date) {
+        return slotRepository.findByTurfIdAndDate(turfId, date)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
     }
 
     private SlotDto mapToDto(Slot slot) {

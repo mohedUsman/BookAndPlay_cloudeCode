@@ -78,6 +78,14 @@ spring:
             - Path=/notification/swagger-ui/**,/notification/v3/api-docs/**
           filters:
             - StripPrefix=1
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "http://localhost:5173"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+
 eureka:
   instance:
     prefer-ip-address: true

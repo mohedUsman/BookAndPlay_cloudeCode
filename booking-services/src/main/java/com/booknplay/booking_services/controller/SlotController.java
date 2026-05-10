@@ -14,6 +14,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @SecurityRequirement(name = "bearerAuth")
@@ -36,5 +37,13 @@ public class SlotController {
 
         UserDto user = userClient.getUserByEmail(principal.getSubject());
         return ResponseEntity.ok(slotService.createSlots(dto, user.getId()));
+    }
+
+    @Operation(summary = "Get available slots for a turf on a given date")
+    @GetMapping
+    public ResponseEntity<List<SlotDto>> getSlots(
+            @RequestParam Long turfId,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(slotService.getSlotsByTurfAndDate(turfId, date));
     }
 }
